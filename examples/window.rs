@@ -1,3 +1,6 @@
+use std::sync::Arc;
+
+use pollster::FutureExt;
 use winit::{
     application::ApplicationHandler,
     event::WindowEvent,
@@ -7,7 +10,8 @@ use winit::{
 
 #[derive(Default)]
 struct App {
-    window: Option<Window>,
+    window: Option<Arc<Window>>,
+    wgpu: Option<WgpuState>,
 }
 
 impl ApplicationHandler for App {
@@ -21,11 +25,16 @@ impl ApplicationHandler for App {
             .with_title("Delei")
             .with_inner_size(winit::dpi::LogicalSize::new(960.0, 540.0));
 
-        let window = event_loop
-            .create_window(window_attributes)
-            .expect("Failed to create window");
+        let window = Arc::new(
+            event_loop
+                .create_window(window_attributes)
+                .expect("Failed to create window"),
+        );
+
+        let surface = WgpuState::init(window.clone()).block_on();
 
         self.window = Some(window);
+        self.wgpu = Some(surface);
     }
 
     fn window_event(
@@ -34,7 +43,7 @@ impl ApplicationHandler for App {
         window_id: WindowId,
         event: WindowEvent,
     ) {
-        if self.window.as_ref().map(Window::id) != Some(window_id) {
+        if self.window.as_ref().map(|window| Window::id(window)) != Some(window_id) {
             return;
         }
 
@@ -43,10 +52,143 @@ impl ApplicationHandler for App {
                 event_loop.exit();
             }
             WindowEvent::RedrawRequested => {
-                // 后续在这里接入渲染
+                let Some(window) = &self.window else {
+                    return;
+                };
+                let Some(wgpu) = &self.wgpu else {
+                    return;
+                };
+                wgpu.render();
+                window.request_redraw();
+            }
+            WindowEvent::Resized(size) => {
+                let Some(wgpu) = &mut self.wgpu else {
+                    return;
+                };
+                wgpu.resize(size.width, size.height);
             }
             _ => {}
         }
+    }
+}
+
+struct WgpuState {
+    surface: wgpu::Surface<'static>,
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    config: wgpu::SurfaceConfiguration,
+}
+
+impl WgpuState {
+    async fn init(window: Arc<Window>) -> Self {
+        let instance = wgpu::Instance::default();
+
+        let surface = instance
+            .create_surface(window.clone())
+            .expect("Failed to create surface");
+
+        let adapter = instance
+            .request_adapter(&wgpu::RequestAdapterOptions {
+                power_preference: wgpu::PowerPreference::default(),
+                force_fallback_adapter: false,
+                compatible_surface: Some(&surface),
+                apply_limit_buckets: false,
+            })
+            .await
+            .expect("Failed to find an appropriate adapter");
+
+        let (device, queue) = adapter
+            .request_device(&wgpu::DeviceDescriptor {
+                label: Some("delei device"),
+                ..Default::default()
+            })
+            .await
+            .expect("Failed to create device");
+
+        let capabilities = surface.get_capabilities(&adapter);
+        let format = capabilities.formats[0];
+        let size = window.inner_size();
+
+        let config = wgpu::SurfaceConfiguration {
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            format,
+            color_space: wgpu::SurfaceColorSpace::Auto,
+            width: size.width,
+            height: size.height,
+            present_mode: wgpu::PresentMode::Fifo,
+            desired_maximum_frame_latency: 2,
+            alpha_mode: capabilities.alpha_modes[0],
+            view_formats: vec![],
+        };
+        surface.configure(&device, &config);
+
+        Self {
+            surface,
+            device,
+            queue,
+            config,
+        }
+    }
+
+    fn render(&self) {
+        let Self {
+            surface,
+            device,
+            queue,
+            ..
+        } = self;
+
+        let surface_texture = match surface.get_current_texture() {
+            wgpu::CurrentSurfaceTexture::Success(texture) => texture,
+            wgpu::CurrentSurfaceTexture::Suboptimal(texture) => texture,
+            _ => return,
+        };
+
+        let view = surface_texture
+            .texture
+            .create_view(&wgpu::TextureViewDescriptor::default());
+
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("delei render encoder"),
+        });
+
+        {
+            let _render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("delei render pass"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &view,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color {
+                            r: 0.1,
+                            g: 0.2,
+                            b: 0.3,
+                            a: 1.0,
+                        }),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+        }
+
+        queue.submit([encoder.finish()]);
+        queue.present(surface_texture);
+    }
+
+    fn resize(&mut self, width: u32, height: u32) {
+        if width == 0 || height == 0 {
+            return;
+        }
+
+        self.config.width = width;
+        self.config.height = height;
+
+        self.surface.configure(&self.device, &self.config);
     }
 }
 

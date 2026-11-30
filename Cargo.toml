@@ -4,4 +4,6 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-winit = "0.30"
+wgpu = { version = "30", default-features = false, features = ["metal"]}
+winit = { version = "0.30", default-features = false, features = ["rwh_06"]  }
+pollster = { version = "1", default-features = false }
