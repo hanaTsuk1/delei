@@ -1,4 +1,3 @@
-
 use winit::{
     application::ApplicationHandler,
     event::WindowEvent,
