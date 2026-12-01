@@ -85,6 +85,7 @@ struct WgpuState {
     vertex_buffer: wgpu::Buffer,
     uniform_buffer: wgpu::Buffer,
     bind_group: wgpu::BindGroup,
+    index_buffer: wgpu::Buffer,
 }
 
 impl WgpuState {
@@ -144,7 +145,7 @@ impl WgpuState {
 
         const VERTICES: &[Vertex] = &[
             Vertex {
-                position: [0.0, 0.5],
+                position: [-0.5, 0.5],
                 color: [1.0, 0.0, 0.0],
             },
             Vertex {
@@ -152,9 +153,18 @@ impl WgpuState {
                 color: [0.0, 1.0, 0.0],
             },
             Vertex {
-                position: [0.5, -0.5],
+                position: [0.5, 0.5],
                 color: [0.0, 0.0, 1.0],
             },
+            Vertex {
+                position: [0.5, -0.5],
+                color: [1.0, 1.0, 0.0],
+            },
+        ];
+
+        const INDICES: &[u16] = &[
+            0, 1, 2, //
+            2, 1, 3,
         ];
 
         let uniforms = Uniforms { offset: [0.0, 0.0] };
@@ -211,6 +221,12 @@ impl WgpuState {
             attributes: &ATTRIBUTES,
         };
 
+        let index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("Index Buffer"),
+            contents: bytemuck::cast_slice(INDICES),
+            usage: wgpu::BufferUsages::INDEX,
+        });
+
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("triangle_pipeline"),
             layout: Some(&pipeline_layout),
@@ -246,6 +262,7 @@ impl WgpuState {
             vertex_buffer,
             uniform_buffer,
             bind_group,
+            index_buffer,
         }
     }
 
@@ -255,6 +272,7 @@ impl WgpuState {
             device,
             queue,
             bind_group,
+            index_buffer,
             ..
         } = self;
 
@@ -304,7 +322,8 @@ impl WgpuState {
             render_pass.set_pipeline(&self.pipeline);
             render_pass.set_bind_group(0, bind_group, &[]);
             render_pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
-            render_pass.draw(0..3, 0..1);
+            render_pass.set_index_buffer(index_buffer.slice(..), wgpu::IndexFormat::Uint16);
+            render_pass.draw_indexed(0..6, 0, 0..1);
         }
 
         queue.submit([encoder.finish()]);
