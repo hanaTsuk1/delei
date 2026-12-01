@@ -14,6 +14,7 @@ use winit::{
 struct App {
     window: Option<Arc<Window>>,
     wgpu: Option<WgpuState>,
+    offset: f32,
 }
 
 impl ApplicationHandler for App {
@@ -60,7 +61,8 @@ impl ApplicationHandler for App {
                 let Some(wgpu) = &self.wgpu else {
                     return;
                 };
-                wgpu.render();
+                self.offset += 0.01;
+                wgpu.render(self.offset);
                 window.request_redraw();
             }
             WindowEvent::Resized(size) => {
@@ -81,6 +83,8 @@ struct WgpuState {
     config: wgpu::SurfaceConfiguration,
     pipeline: wgpu::RenderPipeline,
     vertex_buffer: wgpu::Buffer,
+    uniform_buffer: wgpu::Buffer,
+    bind_group: wgpu::BindGroup,
 }
 
 impl WgpuState {
@@ -153,6 +157,43 @@ impl WgpuState {
             },
         ];
 
+        let uniforms = Uniforms { offset: [0.0, 0.0] };
+
+        let uniform_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("uniform buffer"),
+            contents: bytemuck::bytes_of(&uniforms),
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        });
+
+        let bind_group_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("uniform bind group layout"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            }],
+        });
+
+        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("uniform bind group"),
+            layout: &bind_group_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: uniform_buffer.as_entire_binding(),
+            }],
+        });
+
+        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("pipeline layout"),
+            bind_group_layouts: &[Some(&bind_group_layout)],
+            immediate_size: 0,
+        });
+
         let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("triangle_vertex_buffer"),
             contents: bytemuck::cast_slice(VERTICES),
@@ -172,7 +213,7 @@ impl WgpuState {
 
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("triangle_pipeline"),
-            layout: None,
+            layout: Some(&pipeline_layout),
             vertex: wgpu::VertexState {
                 module: &shader,
                 entry_point: Some("vs_main"),
@@ -203,14 +244,17 @@ impl WgpuState {
             config,
             pipeline,
             vertex_buffer,
+            uniform_buffer,
+            bind_group,
         }
     }
 
-    fn render(&self) {
+    fn render(&self, offset: f32) {
         let Self {
             surface,
             device,
             queue,
+            bind_group,
             ..
         } = self;
 
@@ -227,6 +271,13 @@ impl WgpuState {
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("delei render encoder"),
         });
+
+        let uniforms = Uniforms {
+            offset: [offset.sin() * 0.5, 0.0],
+        };
+
+        self.queue
+            .write_buffer(&self.uniform_buffer, 0, bytemuck::bytes_of(&uniforms));
 
         {
             let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -251,6 +302,7 @@ impl WgpuState {
                 multiview_mask: None,
             });
             render_pass.set_pipeline(&self.pipeline);
+            render_pass.set_bind_group(0, bind_group, &[]);
             render_pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
             render_pass.draw(0..3, 0..1);
         }
@@ -269,6 +321,12 @@ impl WgpuState {
 
         self.surface.configure(&self.device, &self.config);
     }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct Uniforms {
+    offset: [f32; 2],
 }
 
 fn main() {
