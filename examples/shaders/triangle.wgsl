@@ -1,19 +1,24 @@
+struct VertexInput {
+    @location(0) position: vec2f,
+    @location(1) color: vec3f,
+}
+
+struct VertexOutput {
+    @builtin(position) position: vec4f,
+    @location(0) color: vec3f,
+}
+
 @vertex
-fn vs_main(
-    @builtin(vertex_index) vertex_index: u32
-) -> @builtin(position) vec4f {
-    var positions = array<vec2f, 3>(
-        vec2f(0.0, 0.5),
-        vec2f(-0.5, -0.5),
-        vec2f(0.5, -0.5)
-    );
+fn vs_main(input: VertexInput) -> VertexOutput {
+    var output: VertexOutput;
 
-    let position = positions[vertex_index];
+    output.position = vec4f(input.position, 0.0, 1.0);
+    output.color = input.color;
 
-    return vec4f(position, 0.0, 1.0);
+    return output;
 }
 
 @fragment
-fn fs_main() -> @location(0) vec4f {
-    return vec4f(1.0, 0.0, 0.0, 1.0);
+fn fs_main(input: VertexOutput) -> @location(0) vec4f {
+    return vec4f(input.color, 1.0);
 }

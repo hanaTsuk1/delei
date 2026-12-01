@@ -1,6 +1,8 @@
 use std::sync::Arc;
 
+use bytemuck::{Pod, Zeroable};
 use pollster::FutureExt;
+use wgpu::util::DeviceExt;
 use winit::{
     application::ApplicationHandler,
     event::WindowEvent,
@@ -78,6 +80,7 @@ struct WgpuState {
     queue: wgpu::Queue,
     config: wgpu::SurfaceConfiguration,
     pipeline: wgpu::RenderPipeline,
+    vertex_buffer: wgpu::Buffer,
 }
 
 impl WgpuState {
@@ -128,6 +131,45 @@ impl WgpuState {
             source: wgpu::ShaderSource::Wgsl(include_str!("shaders/triangle.wgsl").into()),
         });
 
+        #[repr(C)]
+        #[derive(Clone, Copy, Pod, Zeroable)]
+        struct Vertex {
+            position: [f32; 2],
+            color: [f32; 3],
+        }
+
+        const VERTICES: &[Vertex] = &[
+            Vertex {
+                position: [0.0, 0.5],
+                color: [1.0, 0.0, 0.0],
+            },
+            Vertex {
+                position: [-0.5, -0.5],
+                color: [0.0, 1.0, 0.0],
+            },
+            Vertex {
+                position: [0.5, -0.5],
+                color: [0.0, 0.0, 1.0],
+            },
+        ];
+
+        let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("triangle_vertex_buffer"),
+            contents: bytemuck::cast_slice(VERTICES),
+            usage: wgpu::BufferUsages::VERTEX,
+        });
+
+        const ATTRIBUTES: [wgpu::VertexAttribute; 2] = wgpu::vertex_attr_array![
+            0 => Float32x2,
+            1 => Float32x3,
+        ];
+
+        let vertex_layout = wgpu::VertexBufferLayout {
+            array_stride: std::mem::size_of::<Vertex>() as u64,
+            step_mode: wgpu::VertexStepMode::Vertex,
+            attributes: &ATTRIBUTES,
+        };
+
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("triangle_pipeline"),
             layout: None,
@@ -135,7 +177,7 @@ impl WgpuState {
                 module: &shader,
                 entry_point: Some("vs_main"),
                 compilation_options: Default::default(),
-                buffers: &[],
+                buffers: &[Some(vertex_layout)],
             },
             fragment: Some(wgpu::FragmentState {
                 module: &shader,
@@ -160,6 +202,7 @@ impl WgpuState {
             queue,
             config,
             pipeline,
+            vertex_buffer,
         }
     }
 
@@ -208,6 +251,7 @@ impl WgpuState {
                 multiview_mask: None,
             });
             render_pass.set_pipeline(&self.pipeline);
+            render_pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
             render_pass.draw(0..3, 0..1);
         }
 
