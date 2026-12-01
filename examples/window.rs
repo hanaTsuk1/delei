@@ -150,21 +150,29 @@ impl WgpuState {
             },
             Vertex {
                 position: [-0.5, -0.5],
-                color: [0.0, 1.0, 0.0],
+                color: [1.0, 0.0, 0.0],
+            },
+            Vertex {
+                position: [0.5, 0.0],
+                color: [1.0, 0.0, 0.0],
             },
             Vertex {
                 position: [0.5, 0.5],
-                color: [0.0, 0.0, 1.0],
+                color: [0.0, 1.0, 0.0],
+            },
+            Vertex {
+                position: [-0.5, -0.0],
+                color: [0.0, 1.0, 0.0],
             },
             Vertex {
                 position: [0.5, -0.5],
-                color: [1.0, 1.0, 0.0],
+                color: [0.0, 1.0, 0.0],
             },
         ];
 
         const INDICES: &[u16] = &[
             0, 1, 2, //
-            2, 1, 3,
+            3, 4, 5,
         ];
 
         let uniforms = Uniforms { offset: [0.0, 0.0] };
@@ -242,7 +250,7 @@ impl WgpuState {
                 compilation_options: Default::default(),
                 targets: &[Some(wgpu::ColorTargetState {
                     format: config.format,
-                    blend: None,
+                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
                     write_mask: wgpu::ColorWrites::ALL,
                 })],
             }),
@@ -305,12 +313,7 @@ impl WgpuState {
                     depth_slice: None,
                     resolve_target: None,
                     ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color {
-                            r: 0.1,
-                            g: 0.2,
-                            b: 0.3,
-                            a: 1.0,
-                        }),
+                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
                         store: wgpu::StoreOp::Store,
                     },
                 })],
