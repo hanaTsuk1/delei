@@ -4,6 +4,11 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+bevy_app = { version = "0.20", default-features = false }
+bevy_ecs = { version = "0.20", default-features = false }
+bevy_extract = { version = "0.20", default-features = false }
+
+[dev-dependencies]
 wgpu = { version = "30", default-features = false, features = ["metal", "wgsl"]}
 winit = { version = "0.30", default-features = false, features = ["rwh_06"]  }
 pollster = { version = "1", default-features = false }
