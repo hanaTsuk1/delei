@@ -11,8 +11,8 @@ pub struct Render;
 #[derive(Debug, Hash, PartialEq, Eq, Clone, SystemSet)]
 pub enum RenderSystems {
     ExtractCommands,
-    Prepare,
     Queue,
+    Prepare,
     Render,
     Cleanup,
     PostCleanup,
