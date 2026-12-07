@@ -7,9 +7,14 @@ edition = "2024"
 bevy_app = { version = "0.20", default-features = false }
 bevy_ecs = { version = "0.20", default-features = false }
 bevy_extract = { version = "0.20", default-features = false }
+bevy_window = { version = "0.20", default-features = false }
+bevy_winit = { version = "0.20", default-features = false }
+bevy_a11y = { version = "0.20", default-features = false }
+bevy_input = { version = "0.20", default-features = false }
 
-[dev-dependencies]
 wgpu = { version = "30", default-features = false, features = ["metal", "wgsl"]}
-winit = { version = "0.30", default-features = false, features = ["rwh_06"]  }
 pollster = { version = "1", default-features = false }
 bytemuck = { version = "1", default-features = false, features = ["derive"] }
+
+[dev-dependencies]
+winit = { version = "0.30", default-features = false, features = ["rwh_06"]  }
