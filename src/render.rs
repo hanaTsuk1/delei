@@ -1,3 +1,5 @@
+use std::ops::Deref;
+
 use bevy_ecs::{query::With, resource::Resource, world::World};
 use bevy_window::{PrimaryWindow, RawHandleWrapperHolder, ThreadLockedRawWindowHandleWrapper};
 use pollster::FutureExt;
@@ -6,11 +8,35 @@ use wgpu::{Adapter, Device, Instance, Queue};
 #[derive(Resource)]
 pub struct RenderInstance(Instance);
 
+impl Deref for RenderInstance {
+    type Target = Instance;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
 #[derive(Resource)]
 pub struct RenderAdapter(Adapter);
 
+impl Deref for RenderAdapter {
+    type Target = Adapter;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
 #[derive(Resource)]
 pub struct RenderDevice(Device);
+
+impl Deref for RenderDevice {
+    type Target = Device;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
 
 #[derive(Resource)]
 pub struct RenderQueue(Queue);
