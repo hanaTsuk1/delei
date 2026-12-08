@@ -7,11 +7,12 @@ use bevy_ecs::{
     system::{Commands, Query, Res, RunSystemOnce},
 };
 use bevy_extract::{Extract, ExtractSchedule};
+use bevy_math::Vec2;
 use bevy_window::{RawHandleWrapper, Window};
 use wgpu::{Surface, SurfaceConfiguration, SurfaceTexture, TextureView};
 
 use crate::{
-    Render, RenderEntity, SyncToRenderWorld,
+    Render, RenderApp, RenderEntity, SyncToRenderWorld,
     render::{RenderAdapter, RenderDevice, RenderInstance},
 };
 
@@ -28,8 +29,11 @@ impl Plugin for WindowPlugin {
             },
         );
 
-        app.add_systems(ExtractSchedule, extract_windows)
-            .add_systems(Render, (create_surfaces, prepare_windows).chain());
+        if let Some(render_app) = app.get_sub_app_mut(RenderApp) {
+            render_app
+                .add_systems(ExtractSchedule, extract_windows)
+                .add_systems(Render, (create_surfaces, prepare_windows).chain());
+        }
     }
 }
 
@@ -37,8 +41,14 @@ impl Plugin for WindowPlugin {
 pub struct ExtractedWindow {
     width: u32,
     height: u32,
-    surface_texture: Option<SurfaceTexture>,
-    texture_view: Option<TextureView>,
+    pub surface_texture: Option<SurfaceTexture>,
+    pub texture_view: Option<TextureView>,
+}
+
+impl ExtractedWindow {
+    pub fn size(&self) -> Vec2 {
+        Vec2::new(self.width as f32, self.height as f32)
+    }
 }
 
 fn extract_windows(
@@ -67,8 +77,8 @@ fn extract_windows(
 
 #[derive(Component)]
 pub struct SurfaceData {
-    surface: Surface<'static>,
-    config: SurfaceConfiguration,
+    pub surface: Surface<'static>,
+    pub config: SurfaceConfiguration,
 }
 
 fn create_surfaces(

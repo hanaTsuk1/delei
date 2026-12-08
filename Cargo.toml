@@ -11,6 +11,8 @@ bevy_window = { version = "0.20", default-features = false }
 bevy_winit = { version = "0.20", default-features = false }
 bevy_a11y = { version = "0.20", default-features = false }
 bevy_input = { version = "0.20", default-features = false }
+bevy_color = { version = "0.20", default-features = false }
+bevy_math = { version = "0.20", default-features = false }
 
 wgpu = { version = "30", default-features = false, features = ["metal", "wgsl"]}
 pollster = { version = "1", default-features = false }
